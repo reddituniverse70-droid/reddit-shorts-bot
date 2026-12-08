@@ -40,7 +40,7 @@ r["creds"].update(
 )
 r["thread"].update(
     random=True,
-    subreddit=env("SUBREDDITS", "AmItheAsshole+relationship_advice+TrueOffMyChest+AITAH"),
+    subreddit=env("SUBREDDITS", "AmItheAsshole+relationship_advice+entitledparents"),  # same subs as the channel
     post_id="",
     min_comments=20,
 )
@@ -51,9 +51,10 @@ s.update(
     theme="dark",
     times_to_run=int(env("VIDEOS_PER_RUN", "1")),
     storymode=True,  # read title + post body (matches the R3ddit-Universe style)
+    opacity=1.0,
     storymodemethod=1,
     # Measured: free Google TTS speaks ~12 chars/sec (281 chars -> 23 s). Reserve ~100 chars for the title.
-    storymode_max_length=int(env("STORY_MAX_CHARS", "0")) or max(200, int(env("MAX_SECONDS", "120")) * 12 - 100),
+    storymode_max_length=int(env("STORY_MAX_CHARS", "0")) or max(200, int(env("MAX_SECONDS", "175")) * 12 - 100),
     resolution_w=1080,
     resolution_h=1920,
     channel_name=env("CHANNEL_NAME", "Reddit Universe"),

@@ -12,9 +12,9 @@ import json
 
 from google_auth_oauthlib.flow import InstalledAppFlow
 
-flow = InstalledAppFlow.from_client_secrets_file(
-    "client_secret.json", scopes=["https://www.googleapis.com/auth/youtube.upload"]
-)
+# upload = post videos; force-ssl = add subtitle tracks
+SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.force-ssl"]
+flow = InstalledAppFlow.from_client_secrets_file("client_secret.json", scopes=SCOPES)
 creds = flow.run_local_server(port=0, access_type="offline", prompt="consent")
 client = json.load(open("client_secret.json"))["installed"]
 print("\nAdd these as GitHub secrets:\n")

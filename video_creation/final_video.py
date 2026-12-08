@@ -302,7 +302,7 @@ def make_final_video(
             float(
                 ffmpeg.probe(f"assets/temp/{reddit_id}/mp3/postaudio-{i}.mp3")["format"]["duration"]
             )
-            for i in range(number_of_clips)
+            for i in range(number_of_clips + 1)  # fix: upstream dropped the last chunk
         ]
         audio_clips_durations.insert(
             0,
@@ -323,12 +323,15 @@ def make_final_video(
             )
             current_time += audio_clips_durations[0]
         elif settings.config["settings"]["storymodemethod"] == 1:
-            for i in track(range(0, number_of_clips + 1), "Collecting the image files..."):
-                image_clips.append(
-                    ffmpeg.input(f"assets/temp/{reddit_id}/png/img{i}.png")["v"].filter(
-                        "scale", screenshot_width, -1
+            # image_clips = [title, img0..imgN]; durations = [title, chunk0..chunkN]
+            # (upstream stopped one short, so the last sentence had no text on screen)
+            for i in track(range(0, number_of_clips + 2), "Collecting the image files..."):
+                if i <= number_of_clips:
+                    image_clips.append(
+                        ffmpeg.input(f"assets/temp/{reddit_id}/png/img{i}.png")["v"].filter(
+                            "scale", screenshot_width, -1
+                        )
                     )
-                )
                 background_clip = background_clip.overlay(
                     image_clips[i],
                     enable=f"between(t,{current_time},{current_time + audio_clips_durations[i]})",
@@ -490,6 +493,10 @@ def make_final_video(
         pbar.update(100 - old_percentage)
     pbar.close()
     save_data(subreddit, filename + ".mp4", title, idx, background_config["video"][2])
+    if settings.config["settings"]["storymode"] and settings.config["settings"]["storymodemethod"] == 1:
+        from utils.subtitles import write_outputs
+
+        write_outputs(f"{defaultPath}/{filename}", reddit_obj, audio_clips_durations, background_config["video"][2])
     print_step("Removing temporary files 🗑")
     cleanups = cleanup(reddit_id)
     print_substep(f"Removed {cleanups} temporary files 🗑")

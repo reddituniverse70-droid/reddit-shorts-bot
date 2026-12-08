@@ -1,3 +1,4 @@
+import os
 import re
 
 import praw
@@ -11,6 +12,35 @@ from utils.subreddit import _contains_blocked_words, get_subreddit_undone
 from utils.videos import check_done
 from utils.voice import sanitize_text
 
+
+
+def _combined_story(reddit, links: str) -> dict:
+    """Several posts (e.g. Part 1, Part 2, Update) -> one long story video, read in the given order."""
+    refs = [x for x in re.split(r"[\s,]+", links.strip()) if x]
+    subs = [reddit.submission(url=x) if "://" in x else reddit.submission(id=x) for x in refs]
+    first = subs[0]
+    clean = re.sub(r"\s*[\(\[]?\b(part|pt\.?)\s*\d+\b[\)\]]?", "", first.title, flags=re.I).strip(" -:|")
+    title = f"{clean} [Full Story]" if len(subs) > 1 else first.title
+    chunks = []
+    for i, sub in enumerate(subs):
+        print_substep(f"Part {i + 1}: {sub.title} ({len(sub.selftext)} chars)", style="bold blue")
+        if i > 0:
+            chunks.append(f"Part {i + 1}.")
+        chunks += posttextparser(sub.selftext) if settings.config["settings"]["storymodemethod"] == 1 else [sub.selftext]
+    if settings.config["settings"]["storymodemethod"] != 1:
+        chunks = "\n\n".join(chunks)
+    urls = [f"https://www.reddit.com{sub.permalink}" for sub in subs]
+    return {
+        "thread_url": urls[0],
+        "post_url": urls[0],
+        "post_urls": urls,
+        "subreddit": str(first.subreddit),
+        "thread_title": title,
+        "thread_id": ("full_" if len(subs) > 1 else "") + "_".join(sub.id for sub in subs),
+        "is_nsfw": any(sub.over_18 for sub in subs),
+        "comments": [],
+        "thread_post": chunks,
+    }
 
 
 def get_subreddit_threads(POST_ID: str):
@@ -44,6 +74,10 @@ def get_subreddit_threads(POST_ID: str):
         if e.response.status_code == 401:
             print("Invalid credentials - please check them in config.toml")
         raise
+
+    # Manual run with post links (workflow input "post_links"): one video from those posts, in order.
+    if os.environ.get("COMBINE_POSTS", "").strip():
+        return _combined_story(reddit, os.environ["COMBINE_POSTS"])
 
     # Ask user for subreddit input
     print_step("Getting subreddit threads...")
@@ -120,6 +154,8 @@ def get_subreddit_threads(POST_ID: str):
     content["thread_url"] = threadurl
     content["thread_title"] = submission.title
     content["thread_id"] = submission.id
+    content["subreddit"] = str(submission.subreddit)
+    content["post_url"] = f"https://www.reddit.com{submission.permalink}"
     content["is_nsfw"] = submission.over_18
     content["comments"] = []
     if settings.config["settings"]["storymode"]:

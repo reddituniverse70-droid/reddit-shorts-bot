@@ -2,8 +2,13 @@ name: Make & upload Reddit video
 
 on:
   schedule:
-    - cron: "30 3,9,15 * * *"   # 3 videos/day (09:00, 15:00, 21:00 IST). YouTube API quota allows ~6 uploads/day.
-  workflow_dispatch: {}
+    - cron: "30 3,9,15 * * *"   # 3 videos/day (09:00, 15:00, 21:00 IST). Max 4/day: upload+subtitles+thumbnail = 2,050 of 10,000 daily API units.
+  workflow_dispatch:
+    inputs:
+      post_links:
+        description: "Optional: Reddit post links (Part 1 Part 2 ...) separated by spaces/commas, combined in order into ONE video. Leave empty for a normal auto-picked video."
+        required: false
+        default: ""
 
 permissions:
   contents: write   # to commit the "already done" list back so posts never repeat
@@ -76,7 +81,7 @@ jobs:
           TTS_VOICE: ${{ vars.TTS_VOICE }}
           BACKGROUND_VIDEO: ${{ vars.BACKGROUND_VIDEO }}
           BACKGROUND_AUDIO: ${{ vars.BACKGROUND_AUDIO }}
-          VIDEOS_PER_RUN: ${{ vars.VIDEOS_PER_RUN }}
+          VIDEOS_PER_RUN: ${{ github.event.inputs.post_links != '' && github.event.inputs.post_links != null && '1' || vars.VIDEOS_PER_RUN }}
           STORY_MAX_CHARS: ${{ vars.STORY_MAX_CHARS }}
           MAX_SECONDS: ${{ vars.MAX_SECONDS }}
           CHANNEL_NAME: ${{ vars.CHANNEL_NAME }}
@@ -84,6 +89,8 @@ jobs:
 
       - name: Make video
         if: steps.gate.outputs.ready == 'true'
+        env:
+          COMBINE_POSTS: ${{ github.event.inputs.post_links }}
         run: python main.py < /dev/null
 
       - name: Upload to YouTube
@@ -93,6 +100,7 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           YT_PRIVACY: ${{ vars.YT_PRIVACY }}
+          CHANNEL_NAME: ${{ vars.CHANNEL_NAME }}
         run: python ci/upload_youtube.py
 
       - name: Save done/uploaded lists
