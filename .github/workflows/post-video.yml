@@ -29,7 +29,7 @@ jobs:
           Y: ${{ secrets.YT_REFRESH_TOKEN }}
         run: |
           if [ -n "$R" ] && [ -n "$Y" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
-          else echo "::notice::Reddit/YouTube secrets not set yet - skipping. See PLAN section 5D."; echo "ready=false" >> "$GITHUB_OUTPUT"; fi
+          else echo "::notice::Reddit/YouTube secrets not set yet - skipping. Add the 7 secrets - see PLAN.html section 6."; echo "ready=false" >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/checkout@v4
         if: steps.gate.outputs.ready == 'true'
