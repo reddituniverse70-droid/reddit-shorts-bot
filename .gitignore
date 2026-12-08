@@ -246,3 +246,10 @@ video_creation/data/envvars.txt
 
 config.toml
 *.exe
+
+# bot automation
+client_secret.json
+results/
+assets/backgrounds/video/
+assets/backgrounds/audio/
+config.toml

@@ -5,12 +5,12 @@ from praw.models import MoreComments
 from prawcore.exceptions import ResponseException
 
 from utils import settings
-from utils.ai_methods import sort_by_similarity
 from utils.console import print_step, print_substep
 from utils.posttextparser import posttextparser
 from utils.subreddit import _contains_blocked_words, get_subreddit_undone
 from utils.videos import check_done
 from utils.voice import sanitize_text
+
 
 
 def get_subreddit_threads(POST_ID: str):
@@ -21,31 +21,29 @@ def get_subreddit_threads(POST_ID: str):
     print_substep("Logging into Reddit.")
 
     content = {}
-    if settings.config["reddit"]["creds"]["2fa"]:
-        print("\nEnter your two-factor authentication code from your authenticator app.\n")
-        code = input("> ")
-        print()
-        pw = settings.config["reddit"]["creds"]["password"]
-        passkey = f"{pw}:{code}"
-    else:
-        passkey = settings.config["reddit"]["creds"]["password"]
-    username = settings.config["reddit"]["creds"]["username"]
-    if str(username).casefold().startswith("u/"):
+    creds = settings.config["reddit"]["creds"]
+    username = str(creds.get("username") or "")
+    if username.casefold().startswith("u/"):
         username = username[2:]
+    kwargs = dict(
+        client_id=creds["client_id"],
+        client_secret=creds["client_secret"],
+        user_agent=f"python:reddit-story-video:v1.0 (by u/{username or 'anon'})",
+        check_for_async=False,
+    )
+    if username and creds.get("password"):  # full login; otherwise read-only app auth
+        passkey = creds["password"]
+        if creds.get("2fa"):
+            print("\nEnter your two-factor authentication code from your authenticator app.\n")
+            passkey = f"{passkey}:{input('> ')}"
+        kwargs.update(username=username, password=passkey)
     try:
-        reddit = praw.Reddit(
-            client_id=settings.config["reddit"]["creds"]["client_id"],
-            client_secret=settings.config["reddit"]["creds"]["client_secret"],
-            user_agent="Accessing Reddit threads",
-            username=username,
-            passkey=passkey,
-            check_for_async=False,
-        )
+        reddit = praw.Reddit(**kwargs)
+        reddit.read_only = "username" not in kwargs
     except ResponseException as e:
         if e.response.status_code == 401:
             print("Invalid credentials - please check them in config.toml")
-    except:
-        print("Something went wrong...")
+        raise
 
     # Ask user for subreddit input
     print_step("Getting subreddit threads...")
@@ -84,12 +82,14 @@ def get_subreddit_threads(POST_ID: str):
         # Reformat the keywords for printing
         keywords_print = ", ".join(keywords)
         print(f"Sorting threads by similarity to the given keywords: {keywords_print}")
+        from utils.ai_methods import sort_by_similarity  # lazy: needs torch
+
         threads, similarity_scores = sort_by_similarity(threads, keywords)
         submission, similarity_score = get_subreddit_undone(
             threads, subreddit, similarity_scores=similarity_scores
         )
     else:
-        threads = subreddit.hot(limit=25)
+        threads = subreddit.hot(limit=100)  # wider pool: many story posts exceed max length
         submission = get_subreddit_undone(threads, subreddit)
 
     if submission is None:
